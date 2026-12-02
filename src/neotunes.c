@@ -174,7 +174,7 @@ int main() {
 		// Loop for reading key presses
 		int key[2];
 		key[0] = 'k'; // 'k' for "Key press"
-		while((key[1] = wgetch(windows[COMMAND])) != ERR) {
+		while((key[1] = wgetch(stdscr)) != ERR) {
 			write(super_pipe[1], key, 2 * sizeof(int));
 		}
 

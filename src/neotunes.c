@@ -172,7 +172,7 @@ int main() {
 		signal(SIGINT, _Exit);
 
 		// Loop for reading key presses
-		char key[2];
+		int key[2];
 		key[0] = 'k'; // 'k' for "Key press"
 		while((key[1] = wgetch(windows[COMMAND])) != ERR) {
 			write(super_pipe[1], key, 2);
@@ -233,8 +233,8 @@ int main() {
 	}
 
 	// Begin the command-interpreting loop
-	char command = '\0';
-	char key = '\0';
+	int command = '\0';
+	int key = '\0';
 	while(read(super_pipe[0], &command, 1)) {
 
 		// Check if a failure is being reported
@@ -282,6 +282,10 @@ int main() {
 
 		// Get the key
 		read(super_pipe[0], &key, 1); // Should this have error checking? Maybe.
+
+		if (key == KEY_RESIZE) {
+			// TODO This needs to redraw the screen; this will probably require a function
+		}
 
 		short activating = true; // This is used to allow changing modes during one keypress; this means that a keypress can do something and exit one mode, then cause an action in another mode.
 

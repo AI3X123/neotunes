@@ -288,6 +288,8 @@ int main() {
 		}
 
 		// Redraw everything when the terminal window is resized by the user
+		fprintf(stderr, "Command: %d\n", command);
+		fprintf(stderr, "Key: %d\n", key);
 		if (key == KEY_RESIZE) {
 			fprintf(stderr, "STRAIGHT BORKEN RN A\n");
 			handle_resize(outer_windows, windows, num_songs, songs, scroll_val, selected, queue, is_playing);

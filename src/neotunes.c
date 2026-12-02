@@ -175,11 +175,12 @@ int main() {
 		int key[2];
 		key[0] = 'k'; // 'k' for "Key press"
 		while((key[1] = wgetch(windows[COMMAND])) != ERR) {
-			write(super_pipe[1], key, 2);
+			write(super_pipe[1], key, 2 * sizeof(int));
 		}
 
 		// Handle improper getch parsing
-		write(super_pipe[1], "f", 1); // 'f' for "Failure"
+		int code = 'f';
+		write(super_pipe[1], &code, sizeof(int)); // 'f' for "Failure"
 		fprintf(stderr, "There was an error reading a key with wgetch. The getcher is exiting now.");
 		_Exit(0);
 	}
@@ -235,7 +236,7 @@ int main() {
 	// Begin the command-interpreting loop
 	int command = '\0';
 	int key = '\0';
-	while(read(super_pipe[0], &command, 1)) {
+	while(read(super_pipe[0], &command, sizeof(int))) { // TODO This read call should error check
 
 		// Check if a failure is being reported
 		if (command == 'f') {
@@ -281,10 +282,17 @@ int main() {
 		// From this point forward it is assumed that (command == 'k')
 
 		// Get the key
-		read(super_pipe[0], &key, 1); // Should this have error checking? Maybe.
+		short num_bytes_read = read(super_pipe[0], &key, sizeof(int));
+		if (num_bytes_read != sizeof(int)) {
+			perror(PIPE_READ_ERR);
+		}
 
+		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
-			// TODO This needs to redraw the screen; this will probably require a function
+			fprintf(stderr, "STRAIGHT BORKEN RN A\n");
+			handle_resize(outer_windows, windows, num_songs, songs, scroll_val, selected, queue, is_playing);
+			fprintf(stderr, "STRAIGHT BORKEN RN B\n");
+			continue;
 		}
 
 		short activating = true; // This is used to allow changing modes during one keypress; this means that a keypress can do something and exit one mode, then cause an action in another mode.
@@ -375,7 +383,8 @@ int main() {
 							print_queue(queue, windows[QUEUE], is_playing);
 
 							// Send the command to play the song to the pipe
-							write(super_pipe[1], "s", 1); // 's' for "Start"
+							int code = 's';
+							write(super_pipe[1], &code, sizeof(int)); // 's' for "Start"
 						}
 						break;
 
@@ -389,7 +398,8 @@ int main() {
 							print_queue(queue, windows[QUEUE], is_playing);
 
 							// Send the command to play the song to the pipe
-							write(super_pipe[1], "s", 1); // 's' for "Start"
+							int code = 's';
+							write(super_pipe[1], &code, sizeof(int)); // 's' for "Start"
 						}
 						break;
 
@@ -401,7 +411,8 @@ int main() {
 								waitpid(mpg_listener_pid, 0, 0);
 							}
 							mpg_listener_pid = 0;
-							write(super_pipe[1], "c", 1); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
+							int code = 'c';
+							write(super_pipe[1], &code, sizeof(int)); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
 						}
 						break;
 
@@ -413,7 +424,8 @@ int main() {
 								waitpid(mpg_listener_pid, 0, 0);
 							}
 							mpg_listener_pid = 0;
-							write(super_pipe[1], "c", 1); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
+							int code = 'c';
+							write(super_pipe[1], &code, sizeof(int)); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
 
 							// Set queue->skip to be 2 back, so that the next interpretted song is the one before the one currently playing.
 							back(queue, NOW_PLAYING);
@@ -566,7 +578,8 @@ int main() {
 						}
 
 						// Start the first queued song if nothing is already playing
-						write(super_pipe[1], "s", 1);
+						int code = 's';
+						write(super_pipe[1], &code, sizeof(int));
 					}
 
 					// Clear query_str from the command window
@@ -596,69 +609,7 @@ int main() {
 
 				case COMMAND_MODE:
 				{
-					if (key != key_enter && key != key_esc && key != '=') {
-
-						// Modify the query_str
-						if ((key == backspace || key == backspace2) && next > 0) {
-							query_str[--next] = '\0';
-						} else if (next < query_str_max_len) {
-							query_str[next++] = key;
-						}
-
-						// Write the query_str to the command window
-						replace_window_text(windows[COMMAND], query_str, next);
-
-						// Go through each song and select the first one that matches query_str
-						for (int i = 0; i<num_songs; i++) {
-							if (str_contains_case_insensitive(songs[i], query_str)) {
-								// Update the selection in the library window
-								int target_select = i;
-								int window_height = getmaxy(windows[LIBRARY]);
-								scroll_val = determine_scroll_val(target_select, scroll_val, window_height);
-								selected = target_select;
-								list_songs(num_songs, songs, scroll_val, selected, windows[LIBRARY]);
-								break;
-							}
-						}
-
-						break;
-					}
-
-					// Prepare to exit search mode
-
-					// Queue all songs that match the query_str
-					if (key == '=') {
-						// Loop through all songs and queue each one that matches query_str
-						for (int i = 0; i<num_songs; i++) {
-							if (str_contains_case_insensitive(songs[i], query_str)) {
-								// Queue the selection
-								qadd(queue, songs[i]);
-								// Write the song name to the queue window
-								// add_song_to_window(songs[i], windows[QUEUE]);
-								print_queue(queue, windows[QUEUE], is_playing);
-							}
-						}
-
-						// Start the first queued song if nothing is already playing
-						write(super_pipe[1], "s", 1);
-					}
-
-					// Clear query_str from the command window
-					for (int i = 0; i < query_str_max_len; i++) {
-						query_str[i] = '\0';
-					}
-					next = 0;
-					replace_window_text(windows[COMMAND], query_str, next);
-
-					// Queue the selected song
-					if (key == key_enter) {
-						mode = NORMAL_MODE;
-						activating = true;
-						break;
-					}
-
-					mode = NORMAL_MODE;
-
+					// This mode doesn't really need to exist yet
 				}
 
 				default: break; // This exists to make the compiler happy

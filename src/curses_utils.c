@@ -225,3 +225,13 @@ void replace_window_text(WINDOW* window, char* text, size_t len) {
 	waddnstr(window, text, len);
 	wrefresh(window);
 }
+
+// This is used by neotunes.c to redraw the entire screen when the terminal window is resized
+void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, short is_playing) {
+	create_outer_windows(outer_windows);
+	box_all_outer_windows(outer_windows);
+	create_inner_windows(inner_windows, outer_windows);
+	write_header(inner_windows[HEADER]);
+	list_songs(num_songs, songs, start_at, selected, inner_windows[LIBRARY]);
+	print_queue(queue, inner_windows[QUEUE], is_playing);
+}

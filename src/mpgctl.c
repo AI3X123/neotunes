@@ -47,7 +47,8 @@ int play_song(const int write_pipe_fd, char* song_path) {
 		// Create the mpg123 process
 		pid = fork();
 		if (pid == -1) {
-			write(write_pipe_fd, "f", 1); // 'f' for "Failure"
+			int code = 'f';
+			write(write_pipe_fd, &code, sizeof(int)); // 'f' for "Failure"
 			perror(FORK_ERR);
 			_Exit(1);
 		}
@@ -78,14 +79,16 @@ int play_song(const int write_pipe_fd, char* song_path) {
 			execvp("ffplay", args);
 
 			// Handle execvp failure
-			write(write_pipe_fd, "f", 1); // 'f' for "Failure"
+			int code = 'f';
+			write(write_pipe_fd, &code, sizeof(int)); // 'f' for "Failure"
 			perror("execvp failed");
 			_Exit(127);
 		}
 
 		// Wait for completion, then use the callback to notify the parent.
 		waitpid(mpg123_pid, 0, 0);
-		write(write_pipe_fd, "c", 1); // 'c' for "Complete"
+		int code = 'c';
+		write(write_pipe_fd, &code, sizeof(int)); // 'c' for "Complete"
 
 		_Exit(0);
 	}

@@ -31,6 +31,7 @@
 #define COMMAND 4
 
 #define PIPE_OPEN_ERR "Failed to open a pipe"
+#define PIPE_READ_ERR "Failed to read from a pipe"
 #define FILE_OPEN_ERR "Failed to open a file"
 #define DIR_OPEN_ERR "Failed to open a directory"
 #define FORK_ERR "Failed to fork off a process"
@@ -73,5 +74,6 @@ void list_songs(const int num_songs, char** songs, const int start_at, const int
 // void add_song_to_window(char* song_name, WINDOW* window); // TODO probably delete this function
 void replace_window_text(WINDOW* window, char* text, size_t len);
 void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, short is_playing);
+void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, short is_playing);
 
 #endif

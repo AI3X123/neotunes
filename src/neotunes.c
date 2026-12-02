@@ -240,7 +240,20 @@ int main() {
 	// Begin the command-interpreting loop
 	int command = '\0';
 	int key = '\0';
-	while(read(super_pipe[0], &command, sizeof(int))) { // TODO This read call should error check
+	while(1) {
+		// Read command from pipe. Retry up to 3 times on read failures.
+		int pipe_read_failures = 0;
+		while (read(super_pipe[0], &command, sizeof(int)) <= 0) {
+			if (pipe_read_failures >= 3) {
+				perror(PIPE_READ_ERR);
+				exit(1);
+			} else {
+				pipe_read_failures++;
+				continue;
+			}
+		}
+
+		// fprintf(stderr, "num bytes read while reading command: %d\n", num_bytes);
 		fprintf(stderr, "Command: %d\n", command);
 
 		// Check if a failure is being reported
@@ -284,13 +297,25 @@ int main() {
 			continue; // An 's' sent while a song is playing can simply be ignored.
 		}
 
+		#ifdef DEBUG
+		if (command != 'k') {
+			fprintf(stderr, "neotunes.c: Something is very borked. Exiting now.\n");
+			exit(1);
+		}
+		#endif /* ifdef DEBUG */
+
 		// From this point forward it is assumed that (command == 'k')
 
-		// Get the key
-		short num_bytes_read = read(super_pipe[0], &key, sizeof(int));
-		if (num_bytes_read != sizeof(int)) {
-			perror(PIPE_READ_ERR);
-			exit(1);
+		// Read key from pipe. Retry up to 3 times on read failures.
+		pipe_read_failures = 0;
+		while (read(super_pipe[0], &key, sizeof(int)) <= 0) {
+			if (pipe_read_failures >= 3) {
+				perror(PIPE_READ_ERR);
+				exit(1);
+			} else {
+				pipe_read_failures++;
+				continue;
+			}
 		}
 
 		// Redraw everything when the terminal window is resized by the user

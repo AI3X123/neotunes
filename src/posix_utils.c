@@ -111,5 +111,10 @@ int list_directory_entries(char* directory_path, char*** music_files) {
 
 // The value returned by this function should be quite read-only
 char* get_music_path_from_env() {
-	return getenv("XDG_MUSIC_DIR");
+	char* xdg_music_dir = getenv("XDG_MUSIC_DIR");
+	if (xdg_music_dir == NULL) {
+		fprintf(stderr, "The XDG_MUSIC_DIR environment variable must be set to the directory in which neotunes is to look for mp3 files\n");
+		exit(1);
+	}
+	return xdg_music_dir;
 }

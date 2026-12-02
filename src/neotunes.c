@@ -131,6 +131,8 @@ void normal_exit_handler() {
 }
 
 int main() {
+	char* music_dir = get_music_path_from_env();
+
 	// Initialize some ncurses stuff
 	// Setup the terminal and initscr (this is properly undone in the exit_handler)
 	initscr();
@@ -192,7 +194,6 @@ int main() {
 	// Create data structures to represent the songs in XDG_MUSIC_DIR
 	// TODO I want to redo the queue to have indexes instead of pointers in order to make some stuff not garbage
 	char** songs;
-	char* music_dir = get_music_path_from_env();
 	int num_songs = list_directory_entries(music_dir, &songs);
 	struct MusicQueue* queue = qnew();
 

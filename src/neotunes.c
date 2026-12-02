@@ -172,10 +172,14 @@ int main() {
 		signal(SIGINT, _Exit);
 
 		// Loop for reading key presses
-		int key[2];
-		key[0] = 'k'; // 'k' for "Key press"
-		while((key[1] = wgetch(stdscr)) != ERR) {
-			write(super_pipe[1], key, 2 * sizeof(int));
+		int command = 'k';
+		int key;
+		int msg[2];
+		msg[0] = command;
+		while((key = wgetch(stdscr)) != ERR) {
+			msg[1] = key;
+			fprintf(stderr, "news from getcher: msg[0]: %d, msg[1]: %d, command: %d, key: %d\n", msg[0], msg[1], command, key);
+			write(super_pipe[1], msg, 2 * sizeof(int));
 		}
 
 		// Handle improper getch parsing
@@ -237,6 +241,7 @@ int main() {
 	int command = '\0';
 	int key = '\0';
 	while(read(super_pipe[0], &command, sizeof(int))) { // TODO This read call should error check
+		fprintf(stderr, "Command: %d\n", command);
 
 		// Check if a failure is being reported
 		if (command == 'f') {
@@ -285,10 +290,10 @@ int main() {
 		short num_bytes_read = read(super_pipe[0], &key, sizeof(int));
 		if (num_bytes_read != sizeof(int)) {
 			perror(PIPE_READ_ERR);
+			exit(1);
 		}
 
 		// Redraw everything when the terminal window is resized by the user
-		fprintf(stderr, "Command: %d\n", command);
 		fprintf(stderr, "Key: %d\n", key);
 		if (key == KEY_RESIZE) {
 			fprintf(stderr, "STRAIGHT BORKEN RN A\n");

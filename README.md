@@ -17,7 +17,7 @@ Set `XDG_MUSIC_DIR` as an environment variable. That is where neotunes will look
 Next, run these commands:
 
 ```console
-git clone https://github.com/AI3X123/neotunes.git
+git clone git@github.com:AI3X123/neotunes.git
 
 cd neotunes
 

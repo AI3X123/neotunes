@@ -26,7 +26,7 @@ all: $(files)
 	gcc $(gcc_flags) $(files)
 
 debug: $(files)
-	gcc -g -O0 $(gcc_flags) $(files)
+	gcc -g -O0 -DDEBUG $(gcc_flags) $(files)
 
 clean:
 	rm -f $(binary)

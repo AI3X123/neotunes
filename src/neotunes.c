@@ -178,7 +178,6 @@ int main() {
 		msg[0] = command;
 		while((key = wgetch(stdscr)) != ERR) {
 			msg[1] = key;
-			fprintf(stderr, "news from getcher: msg[0]: %d, msg[1]: %d, command: %d, key: %d\n", msg[0], msg[1], command, key);
 			write(super_pipe[1], msg, 2 * sizeof(int));
 		}
 
@@ -241,10 +240,10 @@ int main() {
 	int command = '\0';
 	int key = '\0';
 	while(1) {
-		// Read command from pipe. Retry up to 3 times on read failures.
+		// Read command from pipe. Retry up to 100 times on read failures.
 		int pipe_read_failures = 0;
 		while (read(super_pipe[0], &command, sizeof(int)) <= 0) {
-			if (pipe_read_failures >= 3) {
+			if (pipe_read_failures >= 100) {
 				perror(PIPE_READ_ERR);
 				exit(1);
 			} else {
@@ -252,9 +251,6 @@ int main() {
 				continue;
 			}
 		}
-
-		// fprintf(stderr, "num bytes read while reading command: %d\n", num_bytes);
-		fprintf(stderr, "Command: %d\n", command);
 
 		// Check if a failure is being reported
 		if (command == 'f') {
@@ -306,10 +302,10 @@ int main() {
 
 		// From this point forward it is assumed that (command == 'k')
 
-		// Read key from pipe. Retry up to 3 times on read failures.
+		// Read key from pipe. Retry up to 100 times on read failures.
 		pipe_read_failures = 0;
 		while (read(super_pipe[0], &key, sizeof(int)) <= 0) {
-			if (pipe_read_failures >= 3) {
+			if (pipe_read_failures >= 100) {
 				perror(PIPE_READ_ERR);
 				exit(1);
 			} else {
@@ -319,11 +315,8 @@ int main() {
 		}
 
 		// Redraw everything when the terminal window is resized by the user
-		fprintf(stderr, "Key: %d\n", key);
 		if (key == KEY_RESIZE) {
-			fprintf(stderr, "STRAIGHT BORKEN RN A\n");
 			handle_resize(outer_windows, windows, num_songs, songs, scroll_val, selected, queue, is_playing);
-			fprintf(stderr, "STRAIGHT BORKEN RN B\n");
 			continue;
 		}
 

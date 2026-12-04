@@ -562,7 +562,7 @@ int main() {
 					if (key != key_enter && key != key_esc && key != '=') {
 
 						// Modify the query_str
-						if ((key == backspace || key == backspace2) && next > 0) {
+						if ((key == backspace || key == backspace2 || key == KEY_BACKSPACE) && next > 0) {
 							query_str[--next] = '\0';
 						} else if (next < query_str_max_len) {
 							query_str[next++] = key;

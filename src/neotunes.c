@@ -183,6 +183,7 @@ int main() {
 
 		// Handle improper getch parsing
 		int code = 'f';
+		// TODO I could probably use raise(SIGUSR1) to make the code for the pipe command loop a bit cleaner. I could probably make better use of signals in general..
 		write(super_pipe[1], &code, sizeof(int)); // 'f' for "Failure"
 		fprintf(stderr, "There was an error reading a key with wgetch. The getcher is exiting now.");
 		_Exit(0);

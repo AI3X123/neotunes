@@ -212,6 +212,76 @@ void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, short is_pla
 	wrefresh(win_to_print_on);
 }
 
+// print_queue from when I tried to be cheeky and use a doubly linked list for the queue.
+// void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, short is_playing) {
+// 	// Clear the window
+// 	wclear(win_to_print_on);
+//
+// 	// See how much window space there is to work with
+// 	int win_height, max_line_width;
+// 	getmaxyx(win_to_print_on, win_height, max_line_width);
+//
+//
+// 	// I don't think that there is a clean way to do this. I think that print_queue and the doubly linked list simply don't work together. I'm throwing out my linked list. Worthless.
+//
+// 	struct QueueSong* start = queue->head;
+// 	int start_at = 0 > ((int)(skip) - (win_height / 4)) ? 0 : (skip - (win_height / 4));
+//
+// 	char** songs = queue->allocated;
+//
+// 	// Print each song
+// 	for(size_t i = start_at; i < queue->num_added && (int)(i - start_at) < win_height; i++) {
+// 		// Cut off ".mp3"
+// 		int dot_len = strlen(songs[i]) - 4;
+// 		songs[i][dot_len] = '\0';
+//
+// 		// Print the entry
+// 		if (i == skip && is_playing) {
+// 			// Cut the song to fit the window
+// 			char temp;
+// #			define extra_stuff_of_line_selected 3
+// 			if (dot_len + extra_stuff_of_line_selected > max_line_width) {
+// 				temp = songs[i][max_line_width - extra_stuff_of_line_selected];
+// 				songs[i][max_line_width - extra_stuff_of_line_selected] = '\0';
+// 			}
+//
+// 			// Absolute line number and an indicator for the selected song
+// 			wprintw(win_to_print_on, ">  %s", songs[i]);
+//
+// 			// Return the song name to it's former state
+// 			if (dot_len + extra_stuff_of_line_selected > max_line_width) {
+// 				songs[i][max_line_width - extra_stuff_of_line_selected] = temp;
+// 			} else if (dot_len + extra_stuff_of_line_selected < max_line_width) {
+// 				wprintw(win_to_print_on, "\n");
+// 			}
+// 		} else {
+// 			// Cut the song to fit the window
+// 			char temp;
+// #			define extra_stuff_of_line_unselected 2
+// 			if (dot_len + extra_stuff_of_line_unselected > max_line_width) {
+// 				temp = songs[i][max_line_width - extra_stuff_of_line_unselected];
+// 				songs[i][max_line_width - extra_stuff_of_line_unselected] = '\0';
+// 			}
+//
+// 			// Relative line numbers for all other songs
+// 			wprintw(win_to_print_on, "  %s", songs[i]);
+//
+// 			// Return the song name to it's former state
+// 			if (dot_len + extra_stuff_of_line_unselected > max_line_width) {
+// 				songs[i][max_line_width - extra_stuff_of_line_unselected] = temp;
+// 			} else if (dot_len + extra_stuff_of_line_unselected < max_line_width) {
+// 				wprintw(win_to_print_on, "\n");
+// 			}
+// 		}
+//
+// 		// Restore ".mp3"
+// 		songs[i][dot_len] = '.';
+// 	}
+//
+// 	// Refresh the window to display the changes
+// 	wrefresh(win_to_print_on);
+// }
+
 void add_song_to_window(char* song_name, WINDOW* window) {
 	int dot_len = strlen(song_name) - 4;
 	song_name[dot_len] = '\0'; // remove ".mp3"

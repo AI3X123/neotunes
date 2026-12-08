@@ -48,17 +48,6 @@ char* get_music_path_from_env();
 int play_song(int write_pipe_fd, char* song_path);
 
 // queue.c
-// struct QueueSong {
-// 	char* song_path;
-// 	struct QueueSong* next;
-// 	struct QueueSong* prev;
-// };
-//
-// struct MusicQueue {
-// 	struct QueueSong* head;
-// 	struct QueueSong* next;
-// 	struct QueueSong* tail;
-// };
 struct MusicQueue { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.
 	size_t capacity;
 	size_t num_added;

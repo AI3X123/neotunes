@@ -19,7 +19,7 @@
 .PHONY: all clean debug
 
 binary = neotunes
-files = src/neotunes.c src/path_utils.c src/posix_utils.c src/mpgctl.c src/queue.c src/curses_utils.c
+files = src/neotunes.c src/path_utils.c src/posix_utils.c src/mpgctl.c src/queue.c src/curses_utils.c src/library.c
 gcc_flags = -o $(binary) -lncurses -lpanel -Wall -Wextra -Wfloat-equal -Wshadow -Wcast-align -Wstrict-prototypes -Wwrite-strings -Wcast-qual -Wswitch-default -Wswitch-enum -Wunreachable-code -Wformat=2 -Werror -Wuninitialized -Winit-self -Wpointer-arith -O
 
 all: $(files)

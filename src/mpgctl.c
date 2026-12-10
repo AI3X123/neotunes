@@ -1,6 +1,8 @@
 // Written on 10/13/2026 by Alexander Loff to fork off an mpg process and a listener with a callback.
 // I have no love for this file, but this functionality is probably going to look like crap anywhere, so it might as well live here.
 
+// TODO The date is 12/6/2026. It has occurred to me that I could likely use a signal handler on the SIGCHLD signal that would send the 'c' (Continue) command down the control pipe. This would eliminate the need to have two separate processes running to play a song and make the code more beautiful.
+
 /*
  * This is neotunes, a terminal music player written in C.
  * Copyright (C) 2026  Alexander Loff
@@ -28,7 +30,7 @@
 
 int mpg123_pid = 0; // This is global state; it is bad. It's important that mpg123_pid is not modified before forking, as this will affect processes other than the currently running listener.
 void play_song_handler(__attribute__((unused)) int signum) {
-	kill(mpg123_pid, SIGINT);
+	kill(mpg123_pid, signum);
 	waitpid(mpg123_pid, 0, 0);
 	_Exit(1);
 }

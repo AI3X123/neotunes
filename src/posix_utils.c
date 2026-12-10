@@ -59,7 +59,7 @@ int list_directory_entries(char* directory_path, char*** music_files) {
 		int filename_len = strlen(filename);
 
 		// Skip directories, other non-regular files, hidden files, and non-mp3 files
-		if(filetype != DT_REG || filename[0] == '.' || strcmp(filename + filename_len - 4, ".mp3")) {
+		if(filetype != DT_REG || filename[0] == '.' || filename_len < 4 || strcmp(filename + filename_len - 4, ".mp3")) {
             continue;
 		}
 
@@ -78,8 +78,7 @@ int list_directory_entries(char* directory_path, char*** music_files) {
 		}
 
 		// Copy the filename to the allocated space
-		str_ptr[size] = '\0';
-		strcpy(str_ptr + size, filename);
+		strcpy(str_ptr + size, filename); // strncpy? I hardly know 'er!
 		size = next_size;
 	}
 
@@ -109,12 +108,3 @@ int list_directory_entries(char* directory_path, char*** music_files) {
     return num_songs;
 }
 
-// The value returned by this function should be quite read-only
-char* get_music_path_from_env() {
-	char* xdg_music_dir = getenv("XDG_MUSIC_DIR");
-	if (xdg_music_dir == NULL) {
-		fprintf(stderr, "The XDG_MUSIC_DIR environment variable must be set to the directory in which neotunes is to look for mp3 files\n");
-		exit(1);
-	}
-	return xdg_music_dir;
-}

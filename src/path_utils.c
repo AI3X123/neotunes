@@ -31,11 +31,8 @@ int joinnpath(char* combined, const char* path1, const char* path2, int buffer_s
 	if (len >= buffer_size) return 1; // if len == buffer_size, then a null byte would be written outside of the bounds of the array, creating undefined behavior.
 
 	// Write the stuff to combined
-	for (int i = 0; i < buffer_size; i++) {
-		combined[i] = '\0';
-	}
-	strcat(combined, path1); // strncat? I hardly know 'er!
-	strcat(combined, "/");
+	strcpy(combined, path1); // strncpy? I hardly know 'er!
+	strcat(combined, "/"); // strncat? I hardly know 'er!
 	strcat(combined, path2);
 
 	return 0;

@@ -47,6 +47,13 @@ char* get_music_path_from_env();
 // mpgctl.c
 int play_song(int write_pipe_fd, char* song_path);
 
+struct MusicLibrary { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.
+	size_t original_num_songs;
+	size_t num_songs;
+	size_t capacity;
+	char** songs;
+};
+
 // queue.c
 struct MusicQueue { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.
 	size_t capacity;

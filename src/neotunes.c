@@ -47,6 +47,8 @@
 #define BLUETOOTH_MAC_ADDRESS ""
 #endif
 
+#define MUSIC_DIR "XDG_MUSIC_DIR"
+
 // Determine how deeply scrolled a window (LIBRARY) should be when a selected value changes
 int determine_scroll_val(int target_select, int scroll_val, int window_height) {
 	if (window_height < 5) {
@@ -131,7 +133,12 @@ void normal_exit_handler() {
 }
 
 int main() {
-	char* music_dir = get_music_path_from_env();
+	// music_dir should be very read only
+	char* music_dir = getenv(MUSIC_DIR);
+	if (music_dir == NULL) {
+		fprintf(stderr, "The "MUSIC_DIR" environment variable must be set to the directory in which neotunes is to look for mp3 files\n");
+		exit(1);
+	}
 
 	// Initialize some ncurses stuff
 	// Setup the terminal and initscr (this is properly undone in the exit_handler)
@@ -195,7 +202,7 @@ int main() {
 	signal(SIGINT, exit_handler);
 	atexit(normal_exit_handler);
 
-	// Create data structures to represent the songs in XDG_MUSIC_DIR
+	// Create data structures to represent the songs in MUSIC_DIR
 	// TODO I want to redo the queue to have indexes instead of pointers in order to make some stuff not garbage
 	char** songs;
 	int num_songs = list_directory_entries(music_dir, &songs);
@@ -242,6 +249,7 @@ int main() {
 	while(1) {
 		// Read command from pipe. Retry up to 100 times on read failures.
 		int pipe_read_failures = 0;
+		// TODO redo pipe reading garbage to read stuff from different sources more smartly (such as wgetch and not wgetch). There is a lot to improve with the process management and piping used in neotunes.
 		while (read(super_pipe[0], &command, sizeof(int)) <= 0) {
 			if (pipe_read_failures >= 100) {
 				perror(PIPE_READ_ERR);
@@ -484,6 +492,7 @@ int main() {
 						// Initialize and enter JUMP_SET_MODE
 						case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':
 						{
+							// TODO could ungetch a 0, but that might be stupid.
 							jk_jump_distance = key - '0';
 							mode = JUMP_SET_MODE;
 						}
@@ -559,6 +568,8 @@ int main() {
 				// Search the library
 				case SEARCH_MODE:
 				{
+					// The way that this works is fine; wgetstr could be worth looking into (TODO), but wouldn't provide the same level of control that allows for things such as the '=' keybinding.
+
 					if (key != key_enter && key != key_esc && key != '=') {
 
 						// Modify the query_str
@@ -569,6 +580,7 @@ int main() {
 						}
 
 						// Write the query_str to the command window
+						// TODO think about enabling ECHO in ncurses temporarily instead of using this
 						replace_window_text(windows[COMMAND], query_str, next);
 
 						// Go through each song and select the first one that matches query_str
@@ -661,8 +673,9 @@ int main() {
 	// 	delwin(outer_windows[i]);
 	// 	outer_windows[i] = NULL;
 	// }
-	// // free the queue
+	// // free the queue and library
 	// qdel(queue);
+	// lib_del(library);
 	// queue = NULL;
 
 	return 0;

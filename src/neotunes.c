@@ -203,15 +203,15 @@ int main() {
 	signal(SIGINT, exit_handler);
 	atexit(normal_exit_handler);
 
-	// Create data structures to represent the songs in MUSIC_DIR
-	// TODO I want to redo the queue to have indexes instead of pointers in order to make some stuff not garbage
-	char** songs;
-	int num_songs = list_directory_entries(music_dir, &songs);
+	// Create data structures for songs
+	char** original_songs; // This is set to NULL by library initialization (by design)
+	int original_num_songs = list_directory_entries(music_dir, &original_songs);
+	struct MusicLibrary* library = lib_new(&original_songs, original_num_songs);
 	struct MusicQueue* queue = qnew();
 
 	// Initialize a bunch of variables for the TUI
-	int selected = 0;
-	int scroll_val = 0; // The lib window usually ain't tall enough for all songs; this prints the songs starting with the scroll_val'th song
+	size_t selected = 0;
+	size_t scroll_val = 0; // The lib window usually ain't tall enough for all songs; this prints the songs starting with the scroll_val'th song
 
 	enum modes {
 		NORMAL_MODE,
@@ -223,7 +223,7 @@ int main() {
 	enum modes mode = NORMAL_MODE;
 
 	// State for JUMP_SET_MODE
-	int jk_jump_distance = 1;
+	size_t jk_jump_distance = 1;
 	// State for SEARCH_MODE
 	char query_str[query_str_max_len] = "";
 	for (int i = 0; i < query_str_max_len; i++) {
@@ -233,7 +233,7 @@ int main() {
 
 	int is_playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
 
-	list_songs(num_songs, songs, scroll_val, selected, windows[LIBRARY]);
+	list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
 	// Always start by connecting to bluetooth
 	{ // This is in brackets to make msg go out of scope so that it can be reused later
@@ -325,7 +325,7 @@ int main() {
 
 		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
-			handle_resize(outer_windows, windows, num_songs, songs, scroll_val, selected, queue, is_playing);
+			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, is_playing);
 			continue;
 		}
 
@@ -375,14 +375,14 @@ int main() {
 						case 'G':
 						{
 							selected = selected + jk_jump_distance;
-							if (key == 'G' || selected >= num_songs) {
-								selected = num_songs - 1;
+							if (key == 'G' || selected >= library->num_songs) {
+								selected = library->num_songs - 1;
 							}
 
 							int window_height = getmaxy(windows[LIBRARY]);
 							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
 
-							list_songs(num_songs, songs, scroll_val, selected, windows[LIBRARY]);
+							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
 							jk_jump_distance = 1;
 						}
@@ -392,15 +392,16 @@ int main() {
 						case 'k':
 						case 'g':
 						{
-							selected = selected - jk_jump_distance;
-							if (key == 'g' || selected < 0) {
+							if (key == 'g' || jk_jump_distance >= selected) {
 								selected = 0;
+							} else {
+								selected = selected - jk_jump_distance;
 							}
 
 							int window_height = getmaxy(windows[LIBRARY]);
 							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
 
-							list_songs(num_songs, songs, scroll_val, selected, windows[LIBRARY]);
+							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
 							jk_jump_distance = 1;
 						}
@@ -411,7 +412,7 @@ int main() {
 						case key_enter:
 						{
 							// Add the selection to the queue
-							qadd(queue, songs[selected]);
+							qadd(queue, library->songs[selected]);
 
 							// Draw the song name to the queue window
 							print_queue(queue, windows[QUEUE], is_playing);
@@ -426,7 +427,7 @@ int main() {
 						case 'n':
 						{
 							// Add the selection to the queue
-							qaddnext(queue, songs[selected]);
+							qaddnext(queue, library->songs[selected]);
 
 							// Draw the song name to the queue window
 							print_queue(queue, windows[QUEUE], is_playing);
@@ -585,14 +586,14 @@ int main() {
 						replace_window_text(windows[COMMAND], query_str, next);
 
 						// Go through each song and select the first one that matches query_str
-						for (int i = 0; i<num_songs; i++) {
-							if (str_contains_case_insensitive(songs[i], query_str)) {
+						for (size_t i = 0; i<library->num_songs; i++) {
+							if (str_contains_case_insensitive(library->songs[i], query_str)) {
 								// Update the selection in the library window
 								int target_select = i;
 								int window_height = getmaxy(windows[LIBRARY]);
 								scroll_val = determine_scroll_val(target_select, scroll_val, window_height);
 								selected = target_select;
-								list_songs(num_songs, songs, scroll_val, selected, windows[LIBRARY]);
+								list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 								break;
 							}
 						}
@@ -605,10 +606,10 @@ int main() {
 					// Queue all songs that match the query_str
 					if (key == '=') {
 						// Loop through all songs and queue each one that matches query_str
-						for (int i = 0; i<num_songs; i++) {
-							if (str_contains_case_insensitive(songs[i], query_str)) {
+						for (size_t i = 0; i<library->num_songs; i++) {
+							if (str_contains_case_insensitive(library->songs[i], query_str)) {
 								// Queue the selection
-								qadd(queue, songs[i]);
+								qadd(queue, library->songs[i]);
 								// Write the song name to the queue window
 								// add_song_to_window(songs[i], windows[QUEUE]);
 								print_queue(queue, windows[QUEUE], is_playing);

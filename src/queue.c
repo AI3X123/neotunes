@@ -21,14 +21,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <stddef.h>
-#include <stdio.h>
+#include "neotunes.h"
 #include <stdlib.h>
 #include <string.h>
-#include "neotunes.h"
 
-#define initial_capacity 500
-#define resize_multiplier 1.25
+#define queue_initial_capacity 500
+#define queue_resize_multiplier 1.25
 
 // This chunk's commented out because it's in the header file. It's here because I feel that a copy of it belongs in this file for completeness of the queue.c module.
 	// struct struct MusicQueue {
@@ -50,14 +48,14 @@ struct MusicQueue* qnew() {
 	}
 
 	// Allocate space for the queue's array
-	char** allocated = malloc(initial_capacity * sizeof(char*));
+	char** allocated = malloc(queue_initial_capacity * sizeof(char*));
 	if (allocated == NULL) {
 		perror(MEM_ALLOC_ERR);
 		exit(1);
 	}
 
 	// Initialize the queue's data
-	queue->capacity = initial_capacity;
+	queue->capacity = queue_initial_capacity;
 	queue->num_added = 0;
 	queue->skip = 0;
 	queue->allocated = allocated;
@@ -72,14 +70,12 @@ void qdel(struct MusicQueue* queue) {
 		free(queue->allocated[i]); // Free my song path string copies
 	}
 	free(queue->allocated);
-	queue->allocated = NULL;
 	free(queue);
-	queue = NULL;
 }
 
 // Reallocates the space for the queue's songs to have a larger capacity
 void qresize(struct MusicQueue *queue) {
-	queue->capacity *= resize_multiplier;
+	queue->capacity *= queue_resize_multiplier;
 	queue->allocated = realloc(queue->allocated, queue->capacity);
 }
 

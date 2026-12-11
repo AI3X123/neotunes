@@ -187,7 +187,7 @@ int main() {
 	// Write the title of the application in the header window
 	write_header(windows[HEADER]);
 	// Make getch calls wait .005 seconds, then continue execution if no key is hit
-	wtimeout(windows[COMMAND_MODE], 5);
+	wtimeout(windows[COMMAND], 5);
 
 	// Setup the signal and exit handlers, which clean up child processes and such
 	signal(SIGINT, exit_handler);
@@ -230,12 +230,14 @@ int main() {
 	while(1) {
 
 		// check for child exit
-		if (waitpid(-1, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here
+		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here
 			// Play a song if there is a song to be played
 			char* song = qpop(queue);
-			playing = song != NULL;
-			if (playing) {
+			if (song != NULL) {
 				music_player_pid = play_song(music_dir, song);
+				playing = true;
+			} else {
+				playing = false;
 			}
 
 			// Draw the song name to the queue window

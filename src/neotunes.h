@@ -37,15 +37,8 @@
 #define FORK_ERR "Failed to fork off a process"
 #define MEM_ALLOC_ERR "Failed to allocate memory"
 
-// path_utils.c
-int joinnpath(char* combined, const char* path1, const char* path2, int buffer_size);
-
 // posix_utils.c
 int list_directory_entries(char* directory_path, char*** music_files);
-char* get_music_path_from_env();
-
-// mpgctl.c
-int play_song(int write_pipe_fd, char* song_path);
 
 // library.c
 struct MusicLibrary { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.
@@ -72,10 +65,10 @@ void qresize(struct MusicQueue *queue);
 void qadd(struct MusicQueue *queue, const char* song);
 void qaddnext(struct MusicQueue *queue, const char* song);
 char* qpop(struct MusicQueue *queue);
-void back(struct MusicQueue *queue, int now_playing);
-void move_play_back(struct MusicQueue *queue);
-void move_play(struct MusicQueue *queue);
-void del_cur(struct MusicQueue *queue);
+void qback(struct MusicQueue *queue, int now_playing);
+void qmove_play_back(struct MusicQueue *queue);
+void qmove_play(struct MusicQueue *queue);
+void qdel_cur(struct MusicQueue *queue);
 
 // curses_utils.c
 void create_outer_windows(WINDOW* outer_windows[NUM_WINDOWS]);

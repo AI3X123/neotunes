@@ -127,17 +127,17 @@ char* qpop(struct MusicQueue *queue) {
 
 // Nothing after this line is guarenteed to work properly
 
-void move_play_back(struct MusicQueue *queue) {
+void qmove_play_back(struct MusicQueue *queue) {
 	if(queue->skip > 0) {
 		queue->skip--;
 	}
 }
-void move_play(struct MusicQueue *queue) {
+void qmove_play(struct MusicQueue *queue) {
 	if (queue->skip < queue->num_added) {
 		queue->skip++;
 	}
 }
-void del_cur(struct MusicQueue *queue) {
+void qdel_cur(struct MusicQueue *queue) {
 	// Free the memory of the thing
 	free(queue->allocated[queue->skip - 1]);
 
@@ -150,7 +150,7 @@ void del_cur(struct MusicQueue *queue) {
 }
 
 // This will get clunky when pausing is implemented. I don't like that this requires queue.c to care about the state of neotunes.c in a specific, non-util-like way. Probably will rewrite later.
-void back(struct MusicQueue *queue, int now_playing) {
+void qback(struct MusicQueue *queue, int now_playing) {
 	if (now_playing) {
 		if (queue->skip >= 2) {
 			queue->skip -= 2;

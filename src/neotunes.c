@@ -49,6 +49,13 @@
 
 #define MUSIC_DIR "XDG_MUSIC_DIR"
 
+enum modes {
+	NORMAL_MODE,
+	JUMP_SET_MODE,
+	SEARCH_MODE,
+	COMMAND_MODE,
+};
+
 // Determine how deeply scrolled a window (LIBRARY) should be when a selected value changes
 int determine_scroll_val(int target_select, int scroll_val, int window_height) {
 	if (window_height < 5) {
@@ -102,9 +109,14 @@ int str_contains_case_insensitive(const char* str, const char* substr) {
 	return 0;
 }
 
-// I don't like using global state, but I can't think of a better way to hold this information such that exit_handler can access it
-int mpg_listener_pid = 0;
-int getcher_pid = 0;
+// Put a / between two paths
+char* join_path(const char* path1, const char* path2) {
+	char* combined = malloc(sizeof(char) * (strlen(path1) + strlen(path2) + 2));
+	strcpy(combined, path1); // strncpy? I hardly know 'er!
+	strcat(combined, "/"); // strncat? I hardly know 'er!
+	strcat(combined, path2); // strncat? I hardly know 'er!
+	return combined;
+}
 
 // Handle exit stuff
 void exit_handler(int signum) {
@@ -116,20 +128,37 @@ void exit_handler(int signum) {
 	endwin();
 
 	// Terminate child processes
-	if (mpg_listener_pid != 0) {
-		kill(mpg_listener_pid, SIGINT);
-		waitpid(mpg_listener_pid, 0, 0);
-	}
-
-	if (getcher_pid != 0) {
-		kill(getcher_pid, SIGINT);
-		waitpid(getcher_pid, 0, 0);
-	}
+	kill(0, SIGINT);
+	wait(0);
 
 	_Exit(signum);
 }
 void normal_exit_handler() {
 	exit_handler(0);
+}
+
+void play_song(char* music_dir, char* song) {
+	// Fork off the process to play the song
+	int pid = fork();
+
+	// Error check
+	if (pid == -1) {
+		perror(FORK_ERR);
+		exit(1);
+	}
+
+	// Child process does an execlp into ffplay and plays the song
+	if (pid == 0) {
+		// Create an absolute path to the song (normally the result returned by join_path should be freed, but the memory of the current process is about to be overwritten by execlp anyways)
+		char* combined_path = join_path(music_dir, song);
+
+		// execlp into ffplay
+		execlp("ffplay", "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-nostats", "-hide_banner", combined_path, NULL);
+
+		// Handle execlp failure
+		perror("execlp failed");
+		_Exit(127);
+	}
 }
 
 int main() {
@@ -146,6 +175,7 @@ int main() {
 	cbreak();
 	noecho();
 	keypad(stdscr, TRUE);
+	timeout(100); // Make getch calls wait .1 seconds, then continue execution if no key is hit
 	// Create the pretty boxes around the windows
 	WINDOW* outer_windows[NUM_WINDOWS];
 	create_outer_windows(outer_windows);
@@ -155,49 +185,6 @@ int main() {
 	create_inner_windows(windows, outer_windows);
 	// Write the title of the application in the header window
 	write_header(windows[HEADER]);
-
-	// Create a pipe for reading the ncurses user input and for receiving notifications when a song finishes
-	int super_pipe[2];
-	if ((pipe(super_pipe)) == -1) {
-		perror(PIPE_OPEN_ERR);
-		exit(1);
-	}
-
-	// For goofy reasons, it is necessary to fork off a "getcher" for ncurses. This is so that the main control loop contained in this function can read values from both keypresses and mpg_completion. When a key is pressed, or when an mpg123 process exits (meaning a song has finished), a message is sent though the "super_pipe," which is then read by the main control loop. Then the control loop behaves according to the input.
-	int pid = fork();
-	if (pid == -1) {
-		perror(FORK_ERR);
-		exit(1);
-	}
-
-	// Actions for the child process (the getcher) that reads from ncurses
-	if (pid == 0) {
-		// Close the read end of the pipe
-		close(super_pipe[0]);
-
-		// This is necessary for a clean exit
-		signal(SIGINT, _Exit);
-
-		// Loop for reading key presses
-		int command = 'k';
-		int key;
-		int msg[2];
-		msg[0] = command;
-		while((key = wgetch(stdscr)) != ERR) {
-			msg[1] = key;
-			write(super_pipe[1], msg, 2 * sizeof(int));
-		}
-
-		// Handle improper getch parsing
-		int code = 'f';
-		// TODO I could probably use raise(SIGUSR1) to make the code for the pipe command loop a bit cleaner. I could probably make better use of signals in general..
-		write(super_pipe[1], &code, sizeof(int)); // 'f' for "Failure"
-		fprintf(stderr, "There was an error reading a key with wgetch. The getcher is exiting now.");
-		_Exit(0);
-	}
-
-	// The parent needs to store the pid after the fork
-	getcher_pid = pid;
 
 	// Setup the signal and exit handlers, which clean up child processes and such
 	signal(SIGINT, exit_handler);
@@ -212,18 +199,15 @@ int main() {
 	// Initialize a bunch of variables for the TUI
 	size_t selected = 0;
 	size_t scroll_val = 0; // The lib window usually ain't tall enough for all songs; this prints the songs starting with the scroll_val'th song
+	int window_height = getmaxy(windows[LIBRARY]);
 
-	enum modes {
-		NORMAL_MODE,
-		JUMP_SET_MODE,
-		SEARCH_MODE,
-		QUEUE_MODE,
-		COMMAND_MODE,
-	};
+	// Initialize a bunch of "state"
+
 	enum modes mode = NORMAL_MODE;
 
 	// State for JUMP_SET_MODE
 	size_t jk_jump_distance = 1;
+
 	// State for SEARCH_MODE
 	char query_str[query_str_max_len] = "";
 	for (int i = 0; i < query_str_max_len; i++) {
@@ -231,101 +215,44 @@ int main() {
 	}
 	int next = 0;
 
-	int is_playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
+	bool playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
+
+	// Always connect to my bluetooth (fails silently if bluetooth.h hasn't been configured)
+	system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
 
 	list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
-	// Always start by connecting to bluetooth
-	{ // This is in brackets to make msg go out of scope so that it can be reused later
-		char msg[] = "Attempting to connect to device with MAC address " BLUETOOTH_MAC_ADDRESS " via bluetooth";
-		replace_window_text(windows[COMMAND], msg, 100);
-		system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
-		msg[0] = '\0';
-		replace_window_text(windows[COMMAND], msg, 0);
-	}
-
-	// Begin the command-interpreting loop
-	int command = '\0';
-	int key = '\0';
 	while(1) {
-		// Read command from pipe. Retry up to 100 times on read failures.
-		int pipe_read_failures = 0;
-		// TODO redo pipe reading garbage to read stuff from different sources more smartly (such as wgetch and not wgetch). There is a lot to improve with the process management and piping used in neotunes.
-		while (read(super_pipe[0], &command, sizeof(int)) <= 0) {
-			if (pipe_read_failures >= 100) {
-				perror(PIPE_READ_ERR);
-				exit(1);
-			} else {
-				pipe_read_failures++;
-				continue;
+
+		// check for child exit
+		int proc_stat;
+		waitpid(-1, &proc_stat, WNOHANG);
+		if (WIFEXITED(proc_stat)) {
+			// Play a song if there is a song to be played
+			char* song;
+			if ((playing = (song = qpop(queue)))) {
+				play_song(music_dir, song);
 			}
+
+			// Draw the song name to the queue window
+			print_queue(queue, windows[QUEUE], playing);
 		}
 
-		// Check if a failure is being reported
-		if (command == 'f') {
-			fprintf(stderr, "A subprocess experienced a failure. Exiting now.\n");
-			exit(1);
+		// check for new files in MUSIC_DIR
+		if (NULL) {
+
 		}
 
-		// If there is a song on the queue, and none are currently playing, play the next song
-		if (command == 'c' || (command == 's' && !is_playing)) {
-			if (mpg_listener_pid != 0) {
-				waitpid(mpg_listener_pid, 0, 0); // Avoid defunct processes. Release the dead process' spirit; may it find peace.
-				mpg_listener_pid = 0; // The previous pid is no longer used; don't go killing unclaimed pids
-			}
-
-			// Pop the next song off the queue
-			char* song = qpop(queue);
-
-			// Update the display of the queue (This needs to happen after qpop so that a qadd during a song has the same queue state as this line)
-			print_queue(queue, windows[QUEUE], song != NULL);
-
-			// Check if the queue was empty
-			if (song == NULL) {
-				is_playing = false;
-				continue;
-			}
-			is_playing = true;
-
-			// Create an absolute path to the song
-			int dirlen = strlen(music_dir);
-			int songlen = strlen(song);
-			int comblen = dirlen + songlen + 2; // +2 for the null-terminator and the extra slash
-			char combined_path[comblen]; // Technically, this is on the stack, and that isn't great; however, when mpg forks off, it gets its own memory, and the stack context containing combined_path is never overwritten during the use of the variable in that process
-			joinnpath(combined_path, music_dir, song, comblen);
-
-			// Actually fork off the process to play the song
-			mpg_listener_pid = play_song(super_pipe[1], combined_path);
-
+		// Check for user key presses
+		int key = getch();
+		if (key == ERR) {
 			continue;
-		} else if (command == 's' && is_playing) {
-			continue; // An 's' sent while a song is playing can simply be ignored.
-		}
-
-		#ifdef DEBUG
-		if (command != 'k') {
-			fprintf(stderr, "neotunes.c: Something is very borked. Exiting now.\n");
-			exit(1);
-		}
-		#endif /* ifdef DEBUG */
-
-		// From this point forward it is assumed that (command == 'k')
-
-		// Read key from pipe. Retry up to 100 times on read failures.
-		pipe_read_failures = 0;
-		while (read(super_pipe[0], &key, sizeof(int)) <= 0) {
-			if (pipe_read_failures >= 100) {
-				perror(PIPE_READ_ERR);
-				exit(1);
-			} else {
-				pipe_read_failures++;
-				continue;
-			}
 		}
 
 		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
-			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, is_playing);
+			window_height = getmaxy(windows[LIBRARY]);
+			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, playing);
 			continue;
 		}
 
@@ -379,7 +306,6 @@ int main() {
 								selected = library->num_songs - 1;
 							}
 
-							int window_height = getmaxy(windows[LIBRARY]);
 							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
 
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
@@ -398,7 +324,6 @@ int main() {
 								selected = selected - jk_jump_distance;
 							}
 
-							int window_height = getmaxy(windows[LIBRARY]);
 							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
 
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
@@ -407,68 +332,48 @@ int main() {
 						}
 						break;
 
-						// Play selected song
+						// Add selected song to queue
 						case 'p':
 						case key_enter:
-						{
-							// Add the selection to the queue
-							qadd(queue, library->songs[selected]);
-
-							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], is_playing);
-
-							// Send the command to play the song to the pipe
-							int code = 's';
-							write(super_pipe[1], &code, sizeof(int)); // 's' for "Start"
-						}
-						break;
-
-						// Put the selected song next in the queue
 						case 'n':
 						{
 							// Add the selection to the queue
-							qaddnext(queue, library->songs[selected]);
+							if (key == 'n') {
+								qaddnext(queue, library->songs[selected]);
+							} else {
+								qadd(queue, library->songs[selected]);
+							}
+
+							// Play a song if nothing is already playing
+							char* song = qpop(queue);
+							if (!playing) {
+								play_song(music_dir, song);
+								playing = true;
+							}
 
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], is_playing);
-
-							// Send the command to play the song to the pipe
-							int code = 's';
-							write(super_pipe[1], &code, sizeof(int)); // 's' for "Start"
+							print_queue(queue, windows[QUEUE], playing);
 						}
 						break;
 
 						// Skip the currently playing song
 						case 's':
 						{
-							if (mpg_listener_pid != 0) {
-								kill(mpg_listener_pid, SIGINT);
-								waitpid(mpg_listener_pid, 0, 0);
-							}
-							mpg_listener_pid = 0;
-							int code = 'c';
-							write(super_pipe[1], &code, sizeof(int)); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
+							// Kill the music player
+							kill(0, SIGINT);
 						}
 						break;
 
 						// Stop the currently playing song and go back to the previous one
 						case 'b':
 						{
-							if (mpg_listener_pid != 0) {
-								kill(mpg_listener_pid, SIGINT);
-								waitpid(mpg_listener_pid, 0, 0);
-							}
-							mpg_listener_pid = 0;
-							int code = 'c';
-							write(super_pipe[1], &code, sizeof(int)); // 'c' for "Continue" (This command needs to be sent here because obviously the mpg_listener will not be sending it)
+							// Kill the music player
+							kill(0, SIGINT);
 
-							// Set queue->skip to be 2 back, so that the next interpretted song is the one before the one currently playing.
-							back(queue, NOW_PLAYING);
-
-							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], is_playing);
-
+							// Set the queue 2 back (when the next iteration of the while loop processes that the child has been killed, it will play a new song, which will set the queue forwards 1)
+							qback(queue, NOW_PLAYING);
 						}
+
 						break;
 
 						// Activate search mode
@@ -481,13 +386,7 @@ int main() {
 						// Connect to my earbuds
 						case 't':
 						{
-							char msg[] = "Attempting to connect to device with MAC address " BLUETOOTH_MAC_ADDRESS " via bluetooth";
-							replace_window_text(windows[COMMAND], msg, 100);
-
 							system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
-
-							msg[0] = '\0';
-							replace_window_text(windows[COMMAND], msg, 0);
 						}
 						break;
 
@@ -502,38 +401,28 @@ int main() {
 
 						// All of the code from this line to the end of the code for NORMAL_MODE is garbage
 
-						// case 'c':
-						// {
-						// 	mode = COMMAND_MODE;
-						// }
-
-						// case 'r': // refresh song list
-						// {
-						// 	// this is gonna be a pain to implement - might be smart and lowkey more optimal to start using indexes for the queue instead of actual pointers; then I can just send **songs whenever I send queue, and songs can be accessed via indexes in queue.
-						// }
-
 						// Really crappy tools for manipulating the queue
 						case 'h':
 						{
 							// Pretend to move what's playing without actually changing what's playing in order to manipulate the queue (must change current playing song back manually)
-							move_play_back(queue);
+							qmove_play_back(queue);
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], is_playing);
+							print_queue(queue, windows[QUEUE], playing);
 						}
 						break;
 						case 'l':
 						{
 							// Pretend to move what's playing without actually changing what's playing in order to manipulate the queue (must change current playing song back manually)
-							move_play(queue);
+							qmove_play(queue);
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], is_playing);
+							print_queue(queue, windows[QUEUE], playing);
 						}
 						break;
 						case 'd':
 						{
 							// completely wipe currently playing song from the queue
-							del_cur(queue);
-							print_queue(queue, windows[QUEUE], is_playing);
+							qdel_cur(queue);
+							print_queue(queue, windows[QUEUE], playing);
 						}
 						break;
 
@@ -545,17 +434,6 @@ int main() {
 							echo();
 							nocbreak();
 							endwin();
-
-							// Terminate child processes
-							if (mpg_listener_pid != 0) {
-								kill(mpg_listener_pid, SIGKILL); // Can't use SIGINT, because then mpg_listener_pid would interupt mpg123
-								waitpid(mpg_listener_pid, 0, 0);
-							}
-
-							if (getcher_pid != 0) {
-								kill(getcher_pid, SIGINT);
-								waitpid(getcher_pid, 0, 0);
-							}
 
 							_Exit(0); // Don't let exit_handler fire
 						}
@@ -589,10 +467,7 @@ int main() {
 						for (size_t i = 0; i<library->num_songs; i++) {
 							if (str_contains_case_insensitive(library->songs[i], query_str)) {
 								// Update the selection in the library window
-								int target_select = i;
-								int window_height = getmaxy(windows[LIBRARY]);
-								scroll_val = determine_scroll_val(target_select, scroll_val, window_height);
-								selected = target_select;
+								scroll_val = determine_scroll_val(selected = i, scroll_val, window_height);
 								list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 								break;
 							}
@@ -610,15 +485,18 @@ int main() {
 							if (str_contains_case_insensitive(library->songs[i], query_str)) {
 								// Queue the selection
 								qadd(queue, library->songs[i]);
-								// Write the song name to the queue window
-								// add_song_to_window(songs[i], windows[QUEUE]);
-								print_queue(queue, windows[QUEUE], is_playing);
 							}
 						}
 
-						// Start the first queued song if nothing is already playing
-						int code = 's';
-						write(super_pipe[1], &code, sizeof(int));
+						// Play a song if nothing is already playing.
+						char* song = qpop(queue);
+						if (!playing) {
+							play_song(music_dir, song);
+							playing = true;
+						}
+
+						// Write the song names to the queue window
+						print_queue(queue, windows[QUEUE], playing);
 					}
 
 					// Clear query_str from the command window
@@ -639,13 +517,6 @@ int main() {
 				}
 				break;
 
-				// Manipulate the queue
-				case QUEUE_MODE:
-				{
-					// Not yet implemented - no longer needs to be implemented immediately because of all of the 'h' and 'l' garbage in NORMAL_MODE
-				}
-				break;
-
 				case COMMAND_MODE:
 				{
 					// This mode doesn't really need to exist yet
@@ -658,27 +529,16 @@ int main() {
 	}
 
 	// Everything in this block is a good practice; and a complete waste of time. The operating system will clean up for me. I am leaving these comments here as a reminder not to let something get borked if the code is rearranged later.
-	// // Close both ends of the pipe
-	// close(super_pipe[0]); // Read end
-	// close(super_pipe[1]); // Write end
-	// // Free memory
-	// // songs
-	// free(songs[0]);
-	// free(songs);
-	// songs = NULL;
-	// // windows
+	// // free windows
 	// for (int i = 0; i<NUM_WINDOWS; i++) {
 	// 	delwin(windows[i]);
-	// 	windows[i] = NULL;
 	// }
 	// for (int i = 0; i<NUM_WINDOWS; i++) {
 	// 	delwin(outer_windows[i]);
-	// 	outer_windows[i] = NULL;
 	// }
 	// // free the queue and library
 	// qdel(queue);
 	// lib_del(library);
-	// queue = NULL;
 
 	return 0;
 }

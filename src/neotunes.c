@@ -244,7 +244,7 @@ int main() {
 		}
 
 		// Check for user key presses
-		int key = getch();
+		int key = wgetch(windows[COMMAND]);
 		if (key == ERR) {
 			continue;
 		}

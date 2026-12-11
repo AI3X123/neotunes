@@ -96,16 +96,20 @@ void qadd(struct MusicQueue *queue, const char* song) {
 }
 
 // Add a song to the queue immediately after the currently playing song
-// "song" needs to point to a character array that will not be modified for the duration of the queue's use
 void qaddnext(struct MusicQueue *queue, const char* song) {
-	// Shift entries down the array
-	for (size_t i = queue->num_added - 1; i >= queue->skip ; i--) {
-		queue->allocated[i + 1] = queue->allocated[i];
+	// If the queue is full, resize it
+	if (queue->num_added >= queue->capacity) {
+		qresize(queue);
 	}
 
 	// Allocate space for the songspath
 	char* song_cpy = malloc(sizeof(char) * (strlen(song) + 1));
 	strcpy(song_cpy, song); // strncpy? I hardly know 'er!
+
+	// Shift entries down the array
+	for (size_t i = queue->num_added - 1; i >= queue->skip ; i--) {
+		queue->allocated[i + 1] = queue->allocated[i];
+	}
 
 	// Add the song
 	queue->allocated[queue->skip] = song_cpy;

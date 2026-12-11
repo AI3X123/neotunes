@@ -137,7 +137,7 @@ void normal_exit_handler() {
 	exit_handler(0);
 }
 
-void play_song(char* music_dir, char* song) {
+int play_song(char* music_dir, char* song) {
 	// Fork off the process to play the song
 	int pid = fork();
 
@@ -159,6 +159,8 @@ void play_song(char* music_dir, char* song) {
 		perror("execlp failed");
 		_Exit(127);
 	}
+
+	return pid;
 }
 
 int main() {
@@ -175,7 +177,6 @@ int main() {
 	cbreak();
 	noecho();
 	keypad(stdscr, TRUE);
-	timeout(100); // Make getch calls wait .1 seconds, then continue execution if no key is hit
 	// Create the pretty boxes around the windows
 	WINDOW* outer_windows[NUM_WINDOWS];
 	create_outer_windows(outer_windows);
@@ -185,6 +186,8 @@ int main() {
 	create_inner_windows(windows, outer_windows);
 	// Write the title of the application in the header window
 	write_header(windows[HEADER]);
+	// Make getch calls wait .005 seconds, then continue execution if no key is hit
+	wtimeout(windows[COMMAND_MODE], 5);
 
 	// Setup the signal and exit handlers, which clean up child processes and such
 	signal(SIGINT, exit_handler);
@@ -215,6 +218,8 @@ int main() {
 	}
 	int next = 0;
 
+	int music_player_pid = 0;
+
 	bool playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
 
 	// Always connect to my bluetooth (fails silently if bluetooth.h hasn't been configured)
@@ -225,13 +230,12 @@ int main() {
 	while(1) {
 
 		// check for child exit
-		int proc_stat;
-		waitpid(-1, &proc_stat, WNOHANG);
-		if (WIFEXITED(proc_stat)) {
+		if (waitpid(-1, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here
 			// Play a song if there is a song to be played
-			char* song;
-			if ((playing = (song = qpop(queue)))) {
-				play_song(music_dir, song);
+			char* song = qpop(queue);
+			playing = song != NULL;
+			if (playing) {
+				music_player_pid = play_song(music_dir, song);
 			}
 
 			// Draw the song name to the queue window
@@ -345,9 +349,9 @@ int main() {
 							}
 
 							// Play a song if nothing is already playing
-							char* song = qpop(queue);
 							if (!playing) {
-								play_song(music_dir, song);
+								char* song = qpop(queue);
+								music_player_pid = play_song(music_dir, song);
 								playing = true;
 							}
 
@@ -360,7 +364,7 @@ int main() {
 						case 's':
 						{
 							// Kill the music player
-							kill(0, SIGINT);
+							kill(music_player_pid, SIGINT);
 						}
 						break;
 
@@ -368,12 +372,11 @@ int main() {
 						case 'b':
 						{
 							// Kill the music player
-							kill(0, SIGINT);
+							kill(music_player_pid, SIGINT);
 
 							// Set the queue 2 back (when the next iteration of the while loop processes that the child has been killed, it will play a new song, which will set the queue forwards 1)
 							qback(queue, NOW_PLAYING);
 						}
-
 						break;
 
 						// Activate search mode
@@ -437,6 +440,7 @@ int main() {
 
 							_Exit(0); // Don't let exit_handler fire
 						}
+						break;
 
 						default: break; // This exists to make the compiler happy
 
@@ -489,10 +493,12 @@ int main() {
 						}
 
 						// Play a song if nothing is already playing.
-						char* song = qpop(queue);
 						if (!playing) {
-							play_song(music_dir, song);
-							playing = true;
+							char* song = qpop(queue);
+							if (song != NULL) {
+								music_player_pid = play_song(music_dir, song);
+								playing = true;
+							}
 						}
 
 						// Write the song names to the queue window

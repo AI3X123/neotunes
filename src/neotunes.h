@@ -50,6 +50,7 @@ struct MusicLibrary* lib_new(char*** songs, size_t num_songs);
 void lib_del(struct MusicLibrary* library);
 void lib_resize(struct MusicLibrary *library);
 void lib_add(struct MusicLibrary *library, const char* song);
+void lib_remove(struct MusicLibrary *library, const char* song);
 
 // queue.c
 struct MusicQueue { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.

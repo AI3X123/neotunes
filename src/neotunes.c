@@ -290,14 +290,18 @@ int main() {
 					exit(1);
 				}
 
-				struct inotify_event* event = (struct inotify_event*) event_buffer;
-				size_t name_len = strlen(event->name);
-				if (event->mask & (IN_CREATE | IN_MOVED_TO) && name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3")) {
-					lib_add(library, event->name);
-				} else if (event->mask & (IN_MOVED_FROM | IN_DELETE))
+				// Loop through the events read into event_buffer
+				for (struct inotify_event* event = (struct inotify_event*) event_buffer; event < (struct inotify_event*)(event_buffer + size); event += sizeof(struct inotify_event) + event->len) {
+					size_t name_len = strlen(event->name);
 
-				// TODO the final filename of all files should actually be in the library; for file name changes, the queue should probably be updated as well
-				// TODO I will lose events with the current setup. Implement the while loop that increments the buffer pointer `event` with each event so that I can not lose any as many are returned at once
+					// Process an event
+					if (event->mask & (IN_CREATE | IN_MOVED_TO) && name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3")) {
+						lib_add(library, event->name);
+					} else if (event->mask & (IN_MOVED_FROM | IN_DELETE)) {
+						lib_remove(library, event->name);
+						// Removing from the queue is too much work. If a nonexistent path ends up in the queue, then the execlp into ffplay will silently fail, and the queue will advance.
+					}
+				}
 			}
 		}
 #endif

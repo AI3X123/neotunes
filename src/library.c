@@ -41,7 +41,6 @@ struct MusicLibrary* lib_new(char*** songs, size_t num_songs) {
 	// Initialize the library's data
 	library->num_songs = num_songs;
 	library->songs=*songs;
-	library->original_num_songs = num_songs; // This is needed for delete due to the arena allocation of the first `original_num_songs` songs. All songs at index at least `original_num_songs` need to be freed individually, the entire block pointed to by songs[0] needs to be freed, and songs itself needs to be freed, and the library itself needs to be freed.
 
 	// Remove a dangling pointer;
 	*songs = NULL;
@@ -51,12 +50,10 @@ struct MusicLibrary* lib_new(char*** songs, size_t num_songs) {
 
 // Delete the library and free its memory
 void lib_del(struct MusicLibrary* library) {
-	// Free songs that have been added since Initialization
-	for (size_t i = library->original_num_songs; i<library->num_songs; i++) {
+	// Free the songs
+	for (size_t i = 0; i<library->num_songs; i++) {
 		free(library->songs[i]);
 	}
-	// Free songs originally in the library
-	free(library->songs[0]);
 	// Free the rest
 	free(library->songs);
 	free(library);
@@ -84,12 +81,22 @@ void lib_add(struct MusicLibrary* library, const char* song) {
 	library->num_songs++;
 }
 
-// This won't work because a memory leak will occur. I think that I just need to remove my arena-allocation stuff during the library initialization. Very sad, but should make everything simpler and easier to work with.
-// void lib_remove(struct MusicLibrary* library, const char* song) {
-// 	for (size_t i = 0; i<library->num_songs; i++) {
-// 		if (strcmp(library->songs[i], song) == 0) {
-// 			if (i >= library->original_num_songs)
-// 			free(library->songs[i]);
-// 		}
-// 	}
-// }
+// Remove a song from the library
+void lib_remove(struct MusicLibrary* library, const char* song) {
+	// Go through all songs
+	for (size_t i = 0; i<library->num_songs; i++) {
+		// Look for matches to `song`
+		if (strcmp(library->songs[i], song) == 0) {
+			// Free the memory
+			free(library->songs[i]);
+
+			// Shift entries down
+			for (; i<library->num_songs - 1; i++) {
+				library->songs[i] = library->songs[i + 1];
+			}
+			library->num_songs--;
+
+			break;
+		}
+	}
+}

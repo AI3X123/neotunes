@@ -38,11 +38,10 @@
 #define MEM_ALLOC_ERR "Failed to allocate memory"
 
 // posix_utils.c
-int list_directory_entries(char* directory_path, char*** music_files);
+size_t list_directory_entries(char* directory_path, char*** music_files);
 
 // library.c
 struct MusicLibrary { // I may eventually typedef this, but it's not a big deal to include "struct" a lot.
-	size_t original_num_songs;
 	size_t num_songs;
 	size_t capacity;
 	char** songs;

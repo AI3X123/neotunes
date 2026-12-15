@@ -154,8 +154,11 @@ void qdel_cur(struct MusicQueue *queue) {
 }
 
 // This will get clunky when pausing is implemented. I don't like that this requires queue.c to care about the state of neotunes.c in a specific, non-util-like way. Probably will rewrite later.
-void qback(struct MusicQueue *queue, int now_playing) {
-	if (now_playing) {
+// Gonna try using the fact that `(queue->num_added != queue->skip) == now_playing` most of the time, in theory
+// Doesnt work cause it depends on if the song is still playing
+// This function is ugly. TODO make it unugly
+void qback(struct MusicQueue *queue, bool playing) {
+	if (playing) {
 		if (queue->skip >= 2) {
 			queue->skip -= 2;
 		} else if (queue->skip >= 1) {

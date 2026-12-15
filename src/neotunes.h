@@ -65,7 +65,7 @@ void qresize(struct MusicQueue *queue);
 void qadd(struct MusicQueue *queue, const char* song);
 void qaddnext(struct MusicQueue *queue, const char* song);
 char* qpop(struct MusicQueue *queue);
-void qback(struct MusicQueue *queue, int now_playing);
+void qback(struct MusicQueue *queue, bool playing);
 void qmove_play_back(struct MusicQueue *queue);
 void qmove_play(struct MusicQueue *queue);
 void qdel_cur(struct MusicQueue *queue);

@@ -18,18 +18,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <asm-generic/errno-base.h>
 #include <ctype.h>
 #include <curses.h>
+#include <iso646.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/poll.h>
 #include <sys/select.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/inotify.h>
+#include <poll.h>
+#include <errno.h>
 
 #include "neotunes.h"
 
@@ -43,9 +49,6 @@
 #define query_str_max_len 150 // For search mode
 
 #include "bluetooth.h" // This contains the MAC address of my earbuds
-#ifndef BLUETOOTH_MAC_ADDRESS
-#define BLUETOOTH_MAC_ADDRESS ""
-#endif
 
 #define MUSIC_DIR "XDG_MUSIC_DIR"
 
@@ -222,13 +225,36 @@ int main() {
 
 	bool playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
 
-	// Always connect to my bluetooth (fails silently if bluetooth.h hasn't been configured)
+#ifdef BLUETOOTH_MAC_ADDRESS
+	// Always connect to my bluetooth
 	system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
+#endif
 
 	list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
+	// TODO finish this part
+#ifdef __linux__
+	int inotify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	if (inotify_fd < 0) {
+		perror("Error initializing inotify with inotify_init1");
+		exit(1);
+	}
+
+	int watch_fd = inotify_add_watch(inotify_fd, music_dir, IN_CREATE | IN_MOVED_TO);
+	if (watch_fd < 0) {
+		fprintf(stderr, "watch_fd is no good.");
+		exit(1);
+	}
+
+	int num_fds = 1;
+	struct pollfd fds[num_fds];
+	fds[0].fd = inotify_fd;
+	fds[0].events = POLLIN;
+#endif
+
 	while(1) {
 
+		// TODO use poll() here (may have to work around ncurses getching and use stdin)
 		// check for child exit
 		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here
 			// Play a song if there is a song to be played
@@ -244,10 +270,37 @@ int main() {
 			print_queue(queue, windows[QUEUE], playing);
 		}
 
+#ifdef __linux__
 		// check for new files in MUSIC_DIR
-		if (NULL) {
+		int poll_num = poll(fds, 1, 0);
+		if (poll_num < 0) {
+			// If there is nothing to read, then continue; if something is borked, then exit
+			if (errno == EINTR) {
+				continue;
+			}
+			perror("poll borked");
+			exit(1);
+		} else if (poll_num > 0) {
+			if (fds[0].revents & POLLIN) {
+				// Read the event
+				char event_buffer[1024] __attribute__ ((aligned(__alignof__(struct inotify_event)))); // This goofy "aligned" stuff makes the buffer get aligned on a boundary thing, which is allegedly optimal
+				ssize_t size = read(inotify_fd, event_buffer, sizeof(event_buffer));
+				if (size <= 0 && errno != EAGAIN) {
+					perror("read");
+					exit(1);
+				}
 
+				struct inotify_event* event = (struct inotify_event*) event_buffer;
+				size_t name_len = strlen(event->name);
+				if (event->mask & (IN_CREATE | IN_MOVED_TO) && name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3")) {
+					lib_add(library, event->name);
+				} else if (event->mask & (IN_MOVED_FROM | IN_DELETE))
+
+				// TODO the final filename of all files should actually be in the library; for file name changes, the queue should probably be updated as well
+				// TODO I will lose events with the current setup. Implement the while loop that increments the buffer pointer `event` with each event so that I can not lose any as many are returned at once
+			}
 		}
+#endif
 
 		// Check for user key presses
 		int key = wgetch(windows[COMMAND]);
@@ -257,7 +310,7 @@ int main() {
 
 		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
-			window_height = getmaxy(windows[LIBRARY]);
+			window_height = getmaxy(windows[LIBRARY]); // TODO why is this here? why are we getting the library window height before the library has been resized? Also this variable name sucks. It should be library_window_height or something.
 			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, playing);
 			continue;
 		}
@@ -371,13 +424,25 @@ int main() {
 						break;
 
 						// Stop the currently playing song and go back to the previous one
+						// TODO make this beautifuller
 						case 'b':
 						{
-							// Kill the music player
-							kill(music_player_pid, SIGINT);
+							// Sets the queue 2 back (when the next iteration of the while loop processes that the child has been killed, it will play a new song, which will set the queue forwards 1)
+							qback(queue, playing);
 
-							// Set the queue 2 back (when the next iteration of the while loop processes that the child has been killed, it will play a new song, which will set the queue forwards 1)
-							qback(queue, NOW_PLAYING);
+							if (playing) {
+								// Kill the music player
+								kill(music_player_pid, SIGINT);
+							} else {
+								char* song = qpop(queue);
+								if (song != NULL) {
+									music_player_pid = play_song(music_dir, song);
+									playing = true;
+
+									// Draw the song name to the queue window
+									print_queue(queue, windows[QUEUE], playing);
+								}
+							}
 						}
 						break;
 
@@ -388,12 +453,14 @@ int main() {
 						}
 						break;
 
+#ifdef BLUETOOTH_MAC_ADDRESS
 						// Connect to my earbuds
 						case 't':
 						{
 							system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
 						}
 						break;
+#endif
 
 						// Initialize and enter JUMP_SET_MODE
 						case '0': case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8': case '9':

@@ -63,13 +63,13 @@ void lib_del(struct MusicLibrary* library) {
 }
 
 // Reallocates the space for the library's songs to have a larger capacity
-void lib_resize(struct MusicLibrary *library) {
+void lib_resize(struct MusicLibrary* library) {
 	library->capacity *= library_resize_multiplier;
 	library->songs = realloc(library->songs, library->capacity);
 }
 
 // Append a song to the library
-void lib_add(struct MusicLibrary *library, const char* song) {
+void lib_add(struct MusicLibrary* library, const char* song) {
 	// If the library is full, resize it
 	if (library->num_songs >= library->capacity) {
 		lib_resize(library);
@@ -83,3 +83,13 @@ void lib_add(struct MusicLibrary *library, const char* song) {
 	library->songs[library->num_songs] = song_cpy;
 	library->num_songs++;
 }
+
+// This won't work because a memory leak will occur. I think that I just need to remove my arena-allocation stuff during the library initialization. Very sad, but should make everything simpler and easier to work with.
+// void lib_remove(struct MusicLibrary* library, const char* song) {
+// 	for (size_t i = 0; i<library->num_songs; i++) {
+// 		if (strcmp(library->songs[i], song) == 0) {
+// 			if (i >= library->original_num_songs)
+// 			free(library->songs[i]);
+// 		}
+// 	}
+// }

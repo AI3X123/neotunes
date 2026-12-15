@@ -33,7 +33,7 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 #	define resize_multiplier 5
 	int capacity = initial_capacity;
 	int num_songs = 0;
-	*music_files = malloc(capacity);
+	*music_files = malloc(capacity * sizeof(char*));
 	if (*music_files == NULL) {
 		perror(MEM_ALLOC_ERR);
 		exit(1);
@@ -55,14 +55,14 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 		int filename_len = strlen(filename);
 
 		// Skip directories, other non-regular files, hidden files, and non-mp3 files
-		if(filetype != DT_REG || filename[0] == '.' || filename_len < 4 || strcmp(filename + filename_len - 4, ".mp3")) {
+		if (filetype != DT_REG || filename[0] == '.' || filename_len < 4 || strcmp(filename + filename_len - 4, ".mp3")) {
             continue;
 		}
 
 		// Reallocate if there is insufficient space
 		if (++num_songs > capacity) {
 			capacity *= resize_multiplier;
-			*music_files = realloc(music_files, capacity);
+			*music_files = realloc(*music_files, capacity * sizeof(char*));
 			if (*music_files == NULL) {
 				perror(MEM_ALLOC_ERR);
 				exit(1);
@@ -70,15 +70,16 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 		}
 
 		// Allocate space for the song
-		char* copy_filename = malloc(filename_len + 1);
+		char* copy_filename = malloc((filename_len + 1) * sizeof(char));
 		if (copy_filename == NULL) {
 			perror(MEM_ALLOC_ERR);
 			exit(1);
 		}
-		*music_files[num_songs - 1] = copy_filename;
+		(*music_files)[num_songs - 1] = copy_filename;
 
 		// Copy the filename to the allocated space
 		strcpy(copy_filename, filename); // strncpy? I hardly know 'er!
+
 	}
 
 	// clean up

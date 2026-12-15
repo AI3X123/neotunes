@@ -124,7 +124,6 @@ char* join_path(const char* path1, const char* path2) {
 // Handle exit stuff
 void exit_handler(int signum) {
 	// Restore terminal state and close ncurses
-	// TODO when the terminal is resized, cleaning up ncurses fails. Then the music playing process is never terminated.
 	keypad(stdscr, FALSE);
 	echo();
 	nocbreak();
@@ -180,6 +179,7 @@ int main() {
 	cbreak();
 	noecho();
 	keypad(stdscr, TRUE);
+
 	// Create the pretty boxes around the windows
 	WINDOW* outer_windows[NUM_WINDOWS];
 	create_outer_windows(outer_windows);
@@ -202,10 +202,10 @@ int main() {
 	struct MusicLibrary* library = lib_new(&original_songs, original_num_songs);
 	struct MusicQueue* queue = qnew();
 
-	// Initialize a bunch of variables for the TUI
+	// Initialize variables for the TUI
 	size_t selected = 0;
 	size_t scroll_val = 0; // The lib window usually ain't tall enough for all songs; this prints the songs starting with the scroll_val'th song
-	int window_height = getmaxy(windows[LIBRARY]);
+	int library_window_height = getmaxy(windows[LIBRARY]);
 
 	// Initialize a bunch of "state"
 
@@ -225,27 +225,30 @@ int main() {
 
 	bool playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
 
+	// Connect to bluetooth device on startup
 #ifdef BLUETOOTH_MAC_ADDRESS
-	// Always connect to my bluetooth
 	system("bluetoothctl connect " BLUETOOTH_MAC_ADDRESS " 2>&1 >/dev/null &");
 #endif
 
+	// List the songs in the library
 	list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
-	// TODO finish this part
 #ifdef __linux__
+	// Initialize inotify
 	int inotify_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 	if (inotify_fd < 0) {
 		perror("Error initializing inotify with inotify_init1");
 		exit(1);
 	}
 
+	// Create a watch
 	int watch_fd = inotify_add_watch(inotify_fd, music_dir, IN_CREATE | IN_MOVED_TO);
 	if (watch_fd < 0) {
 		fprintf(stderr, "watch_fd is no good.");
 		exit(1);
 	}
 
+	// Setup some variables to use with poll in the main control loop
 	int num_fds = 1;
 	struct pollfd fds[num_fds];
 	fds[0].fd = inotify_fd;
@@ -254,9 +257,8 @@ int main() {
 
 	while(1) {
 
-		// TODO use poll() here (may have to work around ncurses getching and use stdin)
 		// check for child exit
-		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here
+		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something may be wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
 			// Play a song if there is a song to be played
 			char* song = qpop(queue);
 			if (song != NULL) {
@@ -314,7 +316,8 @@ int main() {
 
 		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
-			window_height = getmaxy(windows[LIBRARY]); // TODO why is this here? why are we getting the library window height before the library has been resized? Also this variable name sucks. It should be library_window_height or something.
+			library_window_height = getmaxy(windows[LIBRARY]);
+			scroll_val = determine_scroll_val(selected, scroll_val, library_window_height);
 			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, playing);
 			continue;
 		}
@@ -369,7 +372,7 @@ int main() {
 								selected = library->num_songs - 1;
 							}
 
-							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
+							scroll_val = determine_scroll_val(selected, scroll_val, library_window_height);
 
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
@@ -387,7 +390,7 @@ int main() {
 								selected = selected - jk_jump_distance;
 							}
 
-							scroll_val = determine_scroll_val(selected, scroll_val, window_height);
+							scroll_val = determine_scroll_val(selected, scroll_val, library_window_height);
 
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 
@@ -544,7 +547,7 @@ int main() {
 						for (size_t i = 0; i<library->num_songs; i++) {
 							if (str_contains_case_insensitive(library->songs[i], query_str)) {
 								// Update the selection in the library window
-								scroll_val = determine_scroll_val(selected = i, scroll_val, window_height);
+								scroll_val = determine_scroll_val(selected = i, scroll_val, library_window_height);
 								list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 								break;
 							}

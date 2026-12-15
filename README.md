@@ -4,7 +4,7 @@ neotunes is a TUI for playing music. It was inspired by Jeremy Stevens' terminal
 
 ## Installation
 
-neotunes has been tested on Arch Linux and Artix Linux. In theory it should work on any Unix-like operating system with ffplay and ncurses installed.
+neotunes has been tested on Arch Linux and Artix Linux. In theory it should work on any Unix-like operating system with ffplay and ncurses installed (though automatic library refreshes are currently linux only, as they use the linux-only inotify).
 
 To install neotunes is very simple.
 

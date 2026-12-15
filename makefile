@@ -27,6 +27,7 @@ all: $(files)
 
 debug: $(files)
 	gcc -g -O0 -DDEBUG $(gcc_flags) $(files)
+	neotunes 2>run.log
 
 clean:
 	rm -f $(binary)

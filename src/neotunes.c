@@ -190,7 +190,7 @@ int main() {
 	create_inner_windows(windows, outer_windows);
 	// Write the title of the application in the header window
 	write_header(windows[HEADER]);
-	// Make getch calls wait .005 seconds, then continue execution if no key is hit
+	// Make wgetch calls unblock the thread after 5 milliseconds
 	wtimeout(windows[COMMAND], 5);
 
 	// Setup the signal and exit handlers, which clean up child processes and such
@@ -255,10 +255,9 @@ int main() {
 #endif
 
 	while(1) {
-
 		// check for child exit
 		int child_status = waitpid(music_player_pid, NULL, WNOHANG);
-		if (child_status == music_player_pid || (child_status == -1 && errno != EINTR)) { // FIXME something is wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
+		if (child_status == music_player_pid || (child_status == -1 && errno == EINTR)) {
 			// Play a song if there is a song to be played
 			char* song = qpop(queue);
 			if (song != NULL) {

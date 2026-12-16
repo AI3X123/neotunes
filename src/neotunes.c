@@ -242,7 +242,7 @@ int main() {
 	}
 
 	// Create a watch
-	int watch_fd = inotify_add_watch(inotify_fd, music_dir, IN_CREATE | IN_MOVED_TO);
+	int watch_fd = inotify_add_watch(inotify_fd, music_dir, IN_CREATE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE);
 	if (watch_fd < 0) {
 		fprintf(stderr, "watch_fd is no good.");
 		exit(1);
@@ -258,7 +258,7 @@ int main() {
 	while(1) {
 
 		// check for child exit
-		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something may be wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
+		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
 			// Play a song if there is a song to be played
 			char* song = qpop(queue);
 			if (song != NULL) {
@@ -297,11 +297,18 @@ int main() {
 					size_t name_len = strlen(event->name);
 
 					// Process an event
-					if (event->mask & (IN_CREATE | IN_MOVED_TO) && name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3")) {
-						lib_add(library, event->name);
-					} else if (event->mask & (IN_MOVED_FROM | IN_DELETE)) {
-						lib_remove(library, event->name);
-						// Removing from the queue is too much work. If a nonexistent path ends up in the queue, then the execlp into ffplay will silently fail, and the queue will advance.
+					fprintf(stderr, "an event has occurred from inotify\n");
+					if (name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3") == 0) {
+						if (event->mask & (IN_CREATE | IN_MOVED_TO)) {
+							fprintf(stderr, "%s created in or moved into music dir.\n", event->name);
+							lib_add(library, event->name);
+							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
+						} else if (event->mask & (IN_MOVED_FROM | IN_DELETE)) {
+							fprintf(stderr, "%s removed from or moved out of music dir.\n", event->name);
+							lib_remove(library, event->name);
+							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
+							// Removing from the queue is too much work. If a nonexistent path ends up in the queue, then the execlp into ffplay will silently fail, and the queue will advance.
+						}
 					}
 				}
 			}

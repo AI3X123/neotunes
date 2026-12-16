@@ -78,7 +78,7 @@ void write_header(WINDOW* header_window);
 void list_songs(const int num_songs, char** songs, const int start_at, const int selected, WINDOW* win_to_print_on);
 // void add_song_to_window(char* song_name, WINDOW* window); // TODO probably delete this function
 void replace_window_text(WINDOW* window, char* text, size_t len);
-void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, short is_playing);
-void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, short is_playing);
+void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, bool is_playing);
+void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, bool is_playing);
 
 #endif

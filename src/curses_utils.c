@@ -146,7 +146,7 @@ void list_songs(const int num_songs, char** songs, const int start_at, const int
 	wrefresh(win_to_print_on);
 }
 
-void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, short is_playing) {
+void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, bool is_playing) {
 	// Clear the window
 	wclear(win_to_print_on);
 
@@ -227,7 +227,7 @@ void replace_window_text(WINDOW* window, char* text, size_t len) {
 }
 
 // This is used by neotunes.c to redraw the entire screen when the terminal window is resized
-void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, short is_playing) {
+void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, bool is_playing) {
 	for (int i = 0; i<NUM_WINDOWS; i++) {
 		delwin(inner_windows[i]);
 		delwin(outer_windows[i]);

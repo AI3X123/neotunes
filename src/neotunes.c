@@ -21,7 +21,6 @@
 #include <asm-generic/errno-base.h>
 #include <ctype.h>
 #include <curses.h>
-#include <iso646.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stddef.h>
@@ -33,9 +32,11 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/inotify.h>
-#include <poll.h>
-#include <errno.h>
+#ifdef __linux__
+#	include <sys/inotify.h>
+#	include <poll.h>
+#	include <errno.h>
+#endif
 
 #include "neotunes.h"
 
@@ -221,9 +222,7 @@ int main() {
 	}
 	int next = 0;
 
-	int music_player_pid = 0;
-
-	bool playing = false; // This variable is necessary to know whether or not to play when a new song is added to the queue.
+	int music_player_pid = 0; // This should always be 0 if no song is playing
 
 	// Connect to bluetooth device on startup
 #ifdef BLUETOOTH_MAC_ADDRESS
@@ -258,18 +257,18 @@ int main() {
 	while(1) {
 
 		// check for child exit
-		if (waitpid(music_player_pid, NULL, WNOHANG) == music_player_pid) { // FIXME something is wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
+		int child_status = waitpid(music_player_pid, NULL, WNOHANG);
+		if (child_status == music_player_pid || (child_status == -1 && errno != EINTR)) { // FIXME something is wronk here. Sometimes pressing 's' kills the player, but then the death of the player isn't processed here (or so it seems)
 			// Play a song if there is a song to be played
 			char* song = qpop(queue);
 			if (song != NULL) {
 				music_player_pid = play_song(music_dir, song);
-				playing = true;
 			} else {
-				playing = false;
+				music_player_pid = 0;
 			}
 
 			// Draw the song name to the queue window
-			print_queue(queue, windows[QUEUE], playing);
+			print_queue(queue, windows[QUEUE], music_player_pid);
 		}
 
 #ifdef __linux__
@@ -325,7 +324,7 @@ int main() {
 		if (key == KEY_RESIZE) {
 			library_window_height = getmaxy(windows[LIBRARY]);
 			scroll_val = determine_scroll_val(selected, scroll_val, library_window_height);
-			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, playing);
+			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, music_player_pid);
 			continue;
 		}
 
@@ -418,14 +417,13 @@ int main() {
 							}
 
 							// Play a song if nothing is already playing
-							if (!playing) {
+							if (music_player_pid == 0) {
 								char* song = qpop(queue);
 								music_player_pid = play_song(music_dir, song);
-								playing = true;
 							}
 
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], playing);
+							print_queue(queue, windows[QUEUE], music_player_pid);
 						}
 						break;
 
@@ -433,7 +431,9 @@ int main() {
 						case 's':
 						{
 							// Kill the music player
-							kill(music_player_pid, SIGINT);
+							if (music_player_pid) {
+								kill(music_player_pid, SIGINT);
+							}
 						}
 						break;
 
@@ -442,19 +442,18 @@ int main() {
 						case 'b':
 						{
 							// Sets the queue 2 back (when the next iteration of the while loop processes that the child has been killed, it will play a new song, which will set the queue forwards 1)
-							qback(queue, playing);
+							qback(queue, music_player_pid);
 
-							if (playing) {
+							if (music_player_pid) {
 								// Kill the music player
 								kill(music_player_pid, SIGINT);
 							} else {
 								char* song = qpop(queue);
 								if (song != NULL) {
 									music_player_pid = play_song(music_dir, song);
-									playing = true;
 
 									// Draw the song name to the queue window
-									print_queue(queue, windows[QUEUE], playing);
+									print_queue(queue, windows[QUEUE], music_player_pid);
 								}
 							}
 						}
@@ -493,7 +492,7 @@ int main() {
 							// Pretend to move what's playing without actually changing what's playing in order to manipulate the queue (must change current playing song back manually)
 							qmove_play_back(queue);
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], playing);
+							print_queue(queue, windows[QUEUE], music_player_pid);
 						}
 						break;
 						case 'l':
@@ -501,14 +500,14 @@ int main() {
 							// Pretend to move what's playing without actually changing what's playing in order to manipulate the queue (must change current playing song back manually)
 							qmove_play(queue);
 							// Draw the song name to the queue window
-							print_queue(queue, windows[QUEUE], playing);
+							print_queue(queue, windows[QUEUE], music_player_pid);
 						}
 						break;
 						case 'd':
 						{
 							// completely wipe currently playing song from the queue
 							qdel_cur(queue);
-							print_queue(queue, windows[QUEUE], playing);
+							print_queue(queue, windows[QUEUE], music_player_pid);
 						}
 						break;
 
@@ -576,16 +575,15 @@ int main() {
 						}
 
 						// Play a song if nothing is already playing.
-						if (!playing) {
+						if (music_player_pid == 0) {
 							char* song = qpop(queue);
 							if (song != NULL) {
 								music_player_pid = play_song(music_dir, song);
-								playing = true;
 							}
 						}
 
 						// Write the song names to the queue window
-						print_queue(queue, windows[QUEUE], playing);
+						print_queue(queue, windows[QUEUE], music_player_pid);
 					}
 
 					// Clear query_str from the command window

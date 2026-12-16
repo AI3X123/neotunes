@@ -87,7 +87,7 @@ void write_header(WINDOW* header_window) {
 // TODO This function (and probably others) break when non-ascii chars are used, because non-ascii chars register as 1 character by strlen, but they can misprint and take up more than one column of space. This can occasionally result in things being a wee bit borked.
 void list_songs(const int num_songs, char** songs, const int start_at, const int selected, WINDOW* win_to_print_on) {
 	// Clear the window
-	wclear(win_to_print_on);
+	werase(win_to_print_on);
 
 	// See how much window space there is to work with
 	int win_height, max_line_width;
@@ -148,7 +148,7 @@ void list_songs(const int num_songs, char** songs, const int start_at, const int
 
 void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, bool is_playing) {
 	// Clear the window
-	wclear(win_to_print_on);
+	werase(win_to_print_on);
 
 	// See how much window space there is to work with
 	int win_height, max_line_width;
@@ -221,7 +221,7 @@ void add_song_to_window(char* song_name, WINDOW* window) {
 }
 
 void replace_window_text(WINDOW* window, char* text, size_t len) {
-	wclear(window);
+	werase(window);
 	waddnstr(window, text, len);
 	wrefresh(window);
 }

@@ -37,6 +37,7 @@
 #	include <poll.h>
 #	include <errno.h>
 #endif
+#include <argp.h>
 
 #include "neotunes.h"
 
@@ -166,7 +167,14 @@ int play_song(char* music_dir, char* song) {
 	return pid;
 }
 
-int main() {
+const char* argp_program_version = "neotunes 1.0";
+const char* argp_program_bug_address = "https://github.com/AI3X123/neotunes/issues/new";
+const char doc[] = "To use neotunes, set the "MUSIC_DIR" environment variable to the directory in which neotunes is to look for mp3 files\n"; // TODO add keybindings to this
+const struct argp argp = { .doc = doc };
+
+int main(int argc, char** argv) {
+	argp_parse(&argp, argc, argv, 0, 0, 0); // Handle --help and --version and such
+
 	// music_dir should be very read only
 	char* music_dir = getenv(MUSIC_DIR);
 	if (music_dir == NULL) {

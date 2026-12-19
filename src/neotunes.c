@@ -536,6 +536,21 @@ int main(int argc, char** argv) {
 						}
 						break;
 
+						case ctrl('d'):
+						{
+							ungetch('j');
+							ungetch('0');
+							ungetch('5');
+						}
+						break;
+						case ctrl('u'):
+						{
+							ungetch('k');
+							ungetch('0');
+							ungetch('5');
+						}
+						break;
+
 						default: break; // This exists to make the compiler happy
 
 					}

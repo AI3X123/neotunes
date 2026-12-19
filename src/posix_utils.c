@@ -79,7 +79,6 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 
 		// Copy the filename to the allocated space
 		memcpy(copy_filename, filename, filename_len + 1);
-
 	}
 
 	// clean up

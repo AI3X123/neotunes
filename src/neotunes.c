@@ -231,10 +231,7 @@ int main(int argc, char** argv) {
 	size_t jk_jump_distance = 1;
 
 	// State for SEARCH_MODE
-	char query_str[query_str_max_len] = "";
-	for (int i = 0; i < query_str_max_len; i++) {
-		query_str[i] = '\0';
-	}
+	char query_str[query_str_max_len] = { 0 };
 	int next = 0;
 
 	int music_player_pid = 0; // This should always be 0 if no song is playing
@@ -601,9 +598,7 @@ int main(int argc, char** argv) {
 					}
 
 					// Clear query_str from the command window
-					for (int i = 0; i < query_str_max_len; i++) {
-						query_str[i] = '\0';
-					}
+					memset(query_str, '\0', query_str_max_len);
 					next = 0;
 					replace_window_text(windows[COMMAND], query_str, next);
 

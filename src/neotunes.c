@@ -303,14 +303,14 @@ int main(int argc, char** argv) {
 					size_t name_len = strlen(event->name);
 
 					// Process an event
-					fprintf(stderr, "an event has occurred from inotify\n");
+					// fprintf(stderr, "an event has occurred from inotify\n");
 					if (name_len >= 4 && strcmp(event->name + name_len - 4, ".mp3") == 0) {
 						if (event->mask & (IN_CREATE | IN_MOVED_TO)) {
-							fprintf(stderr, "%s created in or moved into music dir.\n", event->name);
+							// fprintf(stderr, "%s created in or moved into music dir.\n", event->name);
 							lib_add(library, event->name);
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 						} else if (event->mask & (IN_MOVED_FROM | IN_DELETE)) {
-							fprintf(stderr, "%s removed from or moved out of music dir.\n", event->name);
+							// fprintf(stderr, "%s removed from or moved out of music dir.\n", event->name);
 							lib_remove(library, event->name);
 							list_songs(library->num_songs, library->songs, scroll_val, selected, windows[LIBRARY]);
 							// Removing from the queue is too much work. If a nonexistent path ends up in the queue, then the execlp into ffplay will silently fail, and the queue will advance.

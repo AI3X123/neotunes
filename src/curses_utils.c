@@ -238,4 +238,5 @@ void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num
 	write_header(inner_windows[HEADER]);
 	list_songs(num_songs, songs, start_at, selected, inner_windows[LIBRARY]);
 	print_queue(queue, inner_windows[QUEUE], is_playing);
+	wtimeout(inner_windows[COMMAND], 5);
 }

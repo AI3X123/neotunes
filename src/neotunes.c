@@ -167,7 +167,7 @@ int play_song(char* music_dir, char* song) {
 	return pid;
 }
 
-const char* argp_program_version = "neotunes 1.0";
+const char* argp_program_version = "neotunes 1.0.1";
 const char* argp_program_bug_address = "https://github.com/AI3X123/neotunes/issues/new";
 const char doc[] = "To use neotunes, set the "MUSIC_DIR" environment variable to the directory in which neotunes is to look for mp3 files\n"; // TODO add keybindings to this
 const struct argp argp = { .doc = doc };

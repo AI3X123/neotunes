@@ -37,6 +37,8 @@
 #define FORK_ERR "Failed to fork off a process"
 #define MEM_ALLOC_ERR "Failed to allocate memory"
 
+#define GETCH_TIMEOUT 5
+
 // posix_utils.c
 size_t list_directory_entries(char* directory_path, char*** music_files);
 
@@ -79,6 +81,6 @@ void list_songs(const int num_songs, char** songs, const int start_at, const int
 // void add_song_to_window(char* song_name, WINDOW* window); // TODO probably delete this function
 void replace_window_text(WINDOW* window, char* text, size_t len);
 void print_queue(struct MusicQueue* queue, WINDOW* win_to_print_on, bool is_playing);
-void handle_resize(WINDOW **outer_windows, WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, bool is_playing);
-
+void redraw_windows(WINDOW **outer_windows, WINDOW **inner_windows);
+void refill_windows(WINDOW **inner_windows, const int num_songs, char** songs, const int start_at, const int selected, struct MusicQueue* queue, const bool is_playing);
 #endif

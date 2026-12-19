@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
 	create_outer_windows(outer_windows);
 	box_all_outer_windows(outer_windows);
 	// Create the inner windows, which are the primary way of displaying information from this point forward
-	WINDOW* windows[5];
+	WINDOW* windows[GETCH_TIMEOUT];
 	create_inner_windows(windows, outer_windows);
 	// Write the title of the application in the header window
 	write_header(windows[HEADER]);
@@ -333,9 +333,10 @@ int main(int argc, char** argv) {
 
 		// Redraw everything when the terminal window is resized by the user
 		if (key == KEY_RESIZE) {
+			redraw_windows(outer_windows, windows);
 			library_window_height = getmaxy(windows[LIBRARY]);
 			scroll_val = determine_scroll_val(selected, scroll_val, library_window_height);
-			handle_resize(outer_windows, windows, library->num_songs, library->songs, scroll_val, selected, queue, music_player_pid);
+			refill_windows(windows, library->num_songs, library->songs, scroll_val, selected, queue, music_player_pid);
 			continue;
 		}
 

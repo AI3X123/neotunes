@@ -116,10 +116,17 @@ int str_contains_case_insensitive(const char* str, const char* substr) {
 
 // Put a / between two paths
 char* join_path(const char* path1, const char* path2) {
-	char* combined = malloc(sizeof(char) * (strlen(path1) + strlen(path2) + 2));
-	strcpy(combined, path1); // strncpy? I hardly know 'er!
-	strcat(combined, "/"); // strncat? I hardly know 'er!
-	strcat(combined, path2); // strncat? I hardly know 'er!
+	// Get some lengths
+	size_t path1_len = strlen(path1);
+	size_t path2_len_with_null = strlen(path2) + 1;
+	char* combined = malloc(sizeof(char) * (path1_len + 1 + path2_len_with_null));
+
+	// Copy some stuff
+	memcpy(combined, path1, path1_len);
+	combined[path1_len] = '/';
+	memcpy(combined + path1_len + 1, path2, path2_len_with_null);
+
+	// Return a pointer to the combined path
 	return combined;
 }
 

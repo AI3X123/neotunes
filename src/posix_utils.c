@@ -52,7 +52,7 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 		// Extract basic file information
 		char* filename = entry->d_name;
 		int filetype = entry->d_type;
-		int filename_len = strlen(filename);
+		size_t filename_len = strlen(filename);
 
 		// Skip directories, other non-regular files, hidden files, and non-mp3 files
 		if (filetype != DT_REG || filename[0] == '.' || filename_len < 4 || strcmp(filename + filename_len - 4, ".mp3")) {
@@ -78,7 +78,7 @@ size_t list_directory_entries(char* directory_path, char*** music_files) {
 		(*music_files)[num_songs - 1] = copy_filename;
 
 		// Copy the filename to the allocated space
-		strcpy(copy_filename, filename); // strncpy? I hardly know 'er!
+		memcpy(copy_filename, filename, filename_len + 1);
 
 	}
 
